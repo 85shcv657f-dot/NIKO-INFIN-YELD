@@ -1,0 +1,398 @@
+
+-- NIKO ADMIN
+-- Version 1.0 | Single LocalScript
+-- Local admin-style utility for your own Roblox game
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+
+-- SETTINGS
+local PREFIX = ";"
+local FLY_SPEED = 50
+local GUI_NAME = "NikoAdmin"
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = GUI_NAME
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(500, 340)
+main.Position = UDim2.new(0.5, -250, 0.5, -170)
+main.BackgroundColor3 = Color3.fromRGB(19, 20, 26)
+main.BorderSizePixel = 0
+main.Active = true
+main.Parent = gui
+
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+
+local stroke = Instance.new("UIStroke", main)
+stroke.Color = Color3.fromRGB(75, 80, 100)
+stroke.Thickness = 1.5
+
+-- HEADER
+local header = Instance.new("TextLabel")
+header.Size = UDim2.new(1, 0, 0, 48)
+header.BackgroundColor3 = Color3.fromRGB(29, 31, 40)
+header.Text = "  NIKO ADMIN  |  v1.0"
+header.TextColor3 = Color3.new(1, 1, 1)
+header.TextSize = 18
+header.Font = Enum.Font.GothamBold
+header.TextXAlignment = Enum.TextXAlignment.Left
+header.Parent = main
+
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 12)
+
+-- CLOSE BUTTON
+local close = Instance.new("TextButton")
+close.Size = UDim2.fromOffset(35, 30)
+close.Position = UDim2.new(1, -43, 0, 9)
+close.BackgroundColor3 = Color3.fromRGB(180, 55, 65)
+close.Text = "X"
+close.TextColor3 = Color3.new(1, 1, 1)
+close.TextSize = 16
+close.Font = Enum.Font.GothamBold
+close.Parent = main
+
+Instance.new("UICorner", close).CornerRadius = UDim.new(0, 7)
+
+close.MouseButton1Click:Connect(function()
+    gui:Destroy()
+end)
+
+-- DRAGGING
+local dragging = false
+local dragStart
+local startPosition
+
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPosition = main.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(
+            startPosition.X.Scale,
+            startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale,
+            startPosition.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+-- OUTPUT
+local output = Instance.new("TextLabel")
+output.Position = UDim2.fromOffset(18, 65)
+output.Size = UDim2.new(1, -36, 0, 190)
+output.BackgroundColor3 = Color3.fromRGB(13, 14, 19)
+output.TextColor3 = Color3.fromRGB(190, 200, 215)
+output.TextSize = 14
+output.Font = Enum.Font.Code
+output.TextXAlignment = Enum.TextXAlignment.Left
+output.TextYAlignment = Enum.TextYAlignment.Top
+output.TextWrapped = true
+output.Text = "Niko Admin loaded.\nType ;cmds to see commands."
+output.Parent = main
+
+Instance.new("UICorner", output).CornerRadius = UDim.new(0, 8)
+
+-- COMMAND INPUT
+local inputBox = Instance.new("TextBox")
+inputBox.Position = UDim2.new(0, 18, 1, -65)
+inputBox.Size = UDim2.new(1, -36, 0, 42)
+inputBox.BackgroundColor3 = Color3.fromRGB(36, 38, 48)
+inputBox.TextColor3 = Color3.new(1, 1, 1)
+inputBox.PlaceholderText = "Enter command... (;cmds)"
+inputBox.PlaceholderColor3 = Color3.fromRGB(140, 145, 160)
+inputBox.TextSize = 15
+inputBox.Font = Enum.Font.Code
+inputBox.ClearTextOnFocus = false
+inputBox.Parent = main
+
+Instance.new("UICorner", inputBox).CornerRadius = UDim.new(0, 8)
+
+-- CHARACTER HELPERS
+local function getCharacter()
+    return player.Character
+end
+
+local function getHumanoid()
+    local character = getCharacter()
+    return character and character:FindFirstChildOfClass("Humanoid")
+end
+
+local function getRoot()
+    local character = getCharacter()
+    return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+-- SPEED
+local function setSpeed(amount)
+    local humanoid = getHumanoid()
+    if humanoid then
+        humanoid.WalkSpeed = math.clamp(amount, 0, 100)
+    end
+end
+
+-- JUMP
+local function setJump(amount)
+    local humanoid = getHumanoid()
+    if humanoid then
+        humanoid.UseJumpPower = true
+        humanoid.JumpPower = math.clamp(amount, 0, 150)
+    end
+end
+
+-- FLY
+local flying = false
+local flyConnection
+local flyVelocity
+local flyGyro
+
+local function toggleFly()
+    flying = not flying
+
+    if flyConnection then
+        flyConnection:Disconnect()
+        flyConnection = nil
+    end
+
+    if flyVelocity then
+        flyVelocity:Destroy()
+        flyVelocity = nil
+    end
+
+    if flyGyro then
+        flyGyro:Destroy()
+        flyGyro = nil
+    end
+
+    local root = getRoot()
+    local humanoid = getHumanoid()
+
+    if not root or not humanoid then
+        flying = false
+        return
+    end
+
+    humanoid.PlatformStand = flying
+
+    if not flying then return end
+
+    flyVelocity = Instance.new("BodyVelocity")
+    flyVelocity.Name = "NikoFlyVelocity"
+    flyVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+    flyVelocity.Parent = root
+
+    flyGyro = Instance.new("BodyGyro")
+    flyGyro.Name = "NikoFlyGyro"
+    flyGyro.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+    flyGyro.P = 10000
+    flyGyro.Parent = root
+
+    flyConnection = RunService.RenderStepped:Connect(function()
+        if not flying or not root.Parent then return end
+
+        local camera = workspace.CurrentCamera
+        local direction = Vector3.zero
+
+        if UIS:IsKeyDown(Enum.KeyCode.W) then
+            direction += camera.CFrame.LookVector
+        end
+
+        if UIS:IsKeyDown(Enum.KeyCode.S) then
+            direction -= camera.CFrame.LookVector
+        end
+
+        if UIS:IsKeyDown(Enum.KeyCode.A) then
+            direction -= camera.CFrame.RightVector
+        end
+
+        if UIS:IsKeyDown(Enum.KeyCode.D) then
+            direction += camera.CFrame.RightVector
+        end
+
+        if UIS:IsKeyDown(Enum.KeyCode.Space) then
+            direction += Vector3.yAxis
+        end
+
+        if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then
+            direction -= Vector3.yAxis
+        end
+
+        flyVelocity.Velocity =
+            direction.Magnitude > 0
+            and direction.Unit * FLY_SPEED
+            or Vector3.zero
+
+        flyGyro.CFrame = camera.CFrame
+    end)
+end
+
+-- NOCLIP
+local noclip = false
+local originalCollision = {}
+local noclipConnection
+
+local function toggleNoclip()
+    noclip = not noclip
+
+    if noclipConnection then
+        noclipConnection:Disconnect()
+        noclipConnection = nil
+    end
+
+    if noclip then
+        noclipConnection = RunService.Stepped:Connect(function()
+            local character = getCharacter()
+            if not character then return end
+
+            for _, part in ipairs(character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    if originalCollision[part] == nil then
+                        originalCollision[part] = part.CanCollide
+                    end
+                    part.CanCollide = false
+                end
+            end
+        end)
+    else
+        for part, oldValue in pairs(originalCollision) do
+            if part.Parent then
+                part.CanCollide = oldValue
+            end
+        end
+        table.clear(originalCollision)
+    end
+end
+
+-- INVISIBILITY (LOCAL ONLY)
+local invisible = false
+local originalTransparency = {}
+
+local function toggleInvisible()
+    invisible = not invisible
+
+    local character = getCharacter()
+    if not character then return end
+
+    if invisible then
+        for _, object in ipairs(character:GetDescendants()) do
+            if object:IsA("BasePart") or object:IsA("Decal") then
+                originalTransparency[object] = object.Transparency
+                object.Transparency = 1
+            end
+        end
+    else
+        for object, oldValue in pairs(originalTransparency) do
+            if object.Parent then
+                object.Transparency = oldValue
+            end
+        end
+        table.clear(originalTransparency)
+    end
+end
+
+-- COMMANDS
+local commandList = [[
+NIKO ADMIN COMMANDS
+
+;cmds - Show commands
+;speed 32 - Set speed
+;jump 60 - Set jump power
+;fly - Toggle flight
+;noclip - Toggle noclip
+;invisible - Local invisibility
+;visible - Restore visibility
+;refresh - Respawn
+;hide - Hide interface
+]]
+
+local function runCommand(raw)
+    local args = string.split(raw, " ")
+    local command = string.lower(args[1] or "")
+    local value = tonumber(args[2])
+
+    if command == ";cmds" then
+        output.Text = commandList
+
+    elseif command == ";speed" then
+        if not value then
+            output.Text = "Usage: ;speed 32"
+            return
+        end
+        setSpeed(value)
+        output.Text = "Speed set to " .. math.clamp(value, 0, 100)
+
+    elseif command == ";jump" then
+        if not value then
+            output.Text = "Usage: ;jump 60"
+            return
+        end
+        setJump(value)
+        output.Text = "Jump power set to " .. math.clamp(value, 0, 150)
+
+    elseif command == ";fly" then
+        toggleFly()
+        output.Text = flying and "Fly enabled. WASD + Space/Ctrl." or "Fly disabled."
+
+    elseif command == ";noclip" then
+        toggleNoclip()
+        output.Text = noclip and "Noclip enabled." or "Noclip disabled."
+
+    elseif command == ";invisible" then
+        toggleInvisible()
+        output.Text = "Local invisibility toggled."
+
+    elseif command == ";visible" then
+        if invisible then
+            toggleInvisible()
+        end
+        output.Text = "Local visibility restored."
+
+    elseif command == ";refresh" then
+        player:LoadCharacter()
+        output.Text = "Character refreshed."
+
+    elseif command == ";hide" then
+        main.Visible = false
+        output.Text = "GUI hidden. Press Right Shift to reopen."
+
+    else
+        output.Text = "Unknown command: " .. command .. "\nType ;cmds for help."
+    end
+end
+
+inputBox.FocusLost:Connect(function(enterPressed)
+    if enterPressed then
+        local command = inputBox.Text
+        inputBox.Text = ""
+        runCommand(command)
+    end
+end)
+
+-- RIGHT SHIFT TO REOPEN
+UIS.InputBegan:Connect(function(input, processed)
+    if processed then return end
+
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        main.Visible = not main.Visible
+    end
+end)
+
+print("[NIKO ADMIN] Loaded successfully!")
